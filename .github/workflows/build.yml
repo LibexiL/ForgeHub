@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a release for the version in forgehub/__init__.py"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,15 +36,17 @@ jobs:
       - name: Test
         run: python -m pytest -q tests
 
-      - name: Check the tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Work out the release tag
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         shell: bash
         run: |
           APP_VERSION=$(python -c "import forgehub; print(forgehub.__version__)")
-          if [ "${GITHUB_REF_NAME}" != "v${APP_VERSION}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match forgehub.__version__ (${APP_VERSION}). Bump __version__ first."
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; else TAG="v${APP_VERSION}"; fi
+          if [ "$TAG" != "v${APP_VERSION}" ]; then
+            echo "::error::Tag $TAG doesn't match forgehub.__version__ (${APP_VERSION}). Bump __version__ first."
             exit 1
           fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Build ForgeHub.exe
         run: >
@@ -73,14 +80,11 @@ jobs:
           path: ${{ env.ZIP }}
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_TAG != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="release-notes/${GITHUB_REF_NAME}.md"
-          if [ -f "$NOTES" ]; then
-            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "ForgeHub $GITHUB_REF_NAME" --notes-file "$NOTES"
-          else
-            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "ForgeHub $GITHUB_REF_NAME" --generate-notes
-          fi
+          NOTES="release-notes/${RELEASE_TAG}.md"
+          if [ -f "$NOTES" ]; then NOTE_ARGS=(--notes-file "$NOTES"); else NOTE_ARGS=(--generate-notes); fi
+          gh release create "$RELEASE_TAG" "$ZIP" --title "ForgeHub $RELEASE_TAG" --target "$GITHUB_SHA" "${NOTE_ARGS[@]}"

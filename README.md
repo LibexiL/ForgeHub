@@ -59,7 +59,7 @@ Tags should be versions like `v1.2.0` so ForgeHub can tell which is newer.
 ## Releasing ForgeHub
 1. Bump `__version__` in `forgehub/__init__.py`.
 2. Optionally add `release-notes/vX.Y.Z.md`.
-3. Push a tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. Push a tag (`git tag vX.Y.Z && git push origin vX.Y.Z`), or run the **Build** workflow from the Actions tab with **Publish a release** ticked.
 
 GitHub Actions runs the tests on Windows, builds `ForgeHub.exe` with PyInstaller and publishes the release. Installed copies of ForgeHub then offer the update.
 
