@@ -16,9 +16,9 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -49,6 +49,17 @@ jobs:
           --add-data "assets/forgehub.png;assets"
           run_forgehub.py
 
+      - name: Check the built exe starts
+        shell: pwsh
+        run: |
+          Remove-Item Env:QT_QPA_PLATFORM
+          $env:FORGEHUB_HOME = "$env:RUNNER_TEMP\forgehub-smoke"
+          $p = Start-Process dist/ForgeHub/ForgeHub.exe -ArgumentList "--tray" -PassThru
+          Start-Sleep -Seconds 12
+          if ($p.HasExited) { throw "ForgeHub.exe exited early with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "ForgeHub.exe started and kept running"
+
       - name: Package
         shell: pwsh
         run: |
@@ -56,7 +67,7 @@ jobs:
           Compress-Archive -Path dist/ForgeHub -DestinationPath "dist/ForgeHub-v$ver-win64.zip"
           "ZIP=dist/ForgeHub-v$ver-win64.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ForgeHub-win64
           path: ${{ env.ZIP }}
