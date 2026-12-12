@@ -1,0 +1,75 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pyinstaller
+
+      - name: Test
+        run: python -m pytest -q tests
+
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          APP_VERSION=$(python -c "import forgehub; print(forgehub.__version__)")
+          if [ "${GITHUB_REF_NAME}" != "v${APP_VERSION}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match forgehub.__version__ (${APP_VERSION}). Bump __version__ first."
+            exit 1
+          fi
+
+      - name: Build ForgeHub.exe
+        run: >
+          pyinstaller --noconfirm --clean --windowed --name ForgeHub
+          --icon assets/forgehub.ico
+          --add-data "apps.json;."
+          --add-data "assets/forgehub.png;assets"
+          run_forgehub.py
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $ver = python -c "import forgehub; print(forgehub.__version__)"
+          Compress-Archive -Path dist/ForgeHub -DestinationPath "dist/ForgeHub-v$ver-win64.zip"
+          "ZIP=dist/ForgeHub-v$ver-win64.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ForgeHub-win64
+          path: ${{ env.ZIP }}
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "ForgeHub $GITHUB_REF_NAME" --notes-file "$NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" "$ZIP" --title "ForgeHub $GITHUB_REF_NAME" --generate-notes
+          fi

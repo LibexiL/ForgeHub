@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "apps": [
+    {
+      "id": "forgelauncher",
+      "name": "ForgeLauncher",
+      "repo": "LibexiL/ForgeLauncher",
+      "category": "Games",
+      "tagline": "A fast DayZ launcher with instant mod updates",
+      "description": "An alternative to DZSA Launcher: browse and filter DayZ servers, sync mods automatically and join in one click.",
+      "accent": "#c8a15a"
+    },
+    {
+      "id": "radarforge",
+      "name": "RadarForge",
+      "repo": "LibexiL/radarforge",
+      "category": "Weather",
+      "tagline": "NEXRAD Level II and III radar viewer",
+      "description": "Live NEXRAD radar from every site, with reflectivity, velocity and more products, loops and overlays.",
+      "accent": "#37c871"
+    },
+    {
+      "id": "quakeforge",
+      "name": "QuakeForge",
+      "repo": "LibexiL/QuakeForge",
+      "category": "Weather",
+      "tagline": "Real-time earthquake tracking and alerts",
+      "description": "Follows earthquakes worldwide as they happen, with magnitude-based notifications and audio cues.",
+      "accent": "#e8553e"
+    },
+    {
+      "id": "musicforge",
+      "name": "MusicForge",
+      "repo": "LibexiL/MusicForge",
+      "category": "Media",
+      "tagline": "One music player for all your services",
+      "description": "Linked accounts, playlists, listening stats, live lyrics, visualizers and music videos in one desktop player.",
+      "accent": "#b46cff"
+    },
+    {
+      "id": "themeforge",
+      "name": "ThemeForge",
+      "repo": "LibexiL/ThemeForge",
+      "category": "Desktop",
+      "tagline": "Match your whole desktop to one palette",
+      "description": "Generates a color palette from your wallpaper or by hand and applies it across your terminal, visualizer and desktop.",
+      "accent": "#4aa8ff"
+    }
+  ]
+}
