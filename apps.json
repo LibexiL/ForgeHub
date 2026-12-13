@@ -54,21 +54,7 @@
         "/CLOSEAPPLICATIONS"
       ]
     },
-    {
-      "id": "musicforge",
-      "name": "MusicForge",
-      "repo": "LibexiL/MusicForge",
-      "category": "Media",
-      "tagline": "One music player for all your services",
-      "description": "Linked accounts, playlists, listening stats, live lyrics, visualizers and music videos in one desktop player.",
-      "accent": "#b46cff",
-      "asset": [
-        "MusicForge-Setup-*.exe"
-      ],
-      "installer_args": [
-        "/S",
-        "/currentuser"
-      ]
+  
     },
     {
       "id": "themeforge",
