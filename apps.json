@@ -77,6 +77,26 @@
         "/CLOSEAPPLICATIONS"
       ],
       "icon": "https://raw.githubusercontent.com/LibexiL/ForgeHub/main/assets/apps/themeforge.png"
+    },
+    {
+      "id": "circuitforge",
+      "name": "CircuitForge",
+      "repo": "LibexiL/CircuitForge",
+      "category": "Games",
+      "tagline": "Plan Rust electricity builds before you craft them",
+      "description": "Design and test Rust electrical circuits with a live power simulation, 19 premade builds, a part reference and a power calculator.",
+      "accent": "#f2c14e",
+      "asset": [
+        "CircuitForge-Setup-*.exe"
+      ],
+      "installer_args": [
+        "/VERYSILENT",
+        "/SUPPRESSMSGBOXES",
+        "/NORESTART",
+        "/SP-",
+        "/CLOSEAPPLICATIONS"
+      ],
+      "icon": "https://raw.githubusercontent.com/LibexiL/ForgeHub/main/assets/apps/circuitforge.png"
     }
   ]
 }
