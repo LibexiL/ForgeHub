@@ -31,11 +31,22 @@ def test_versions():
     assert is_newer("nightly-b", "nightly-a")  # not comparable: any change is an update
 
 
-def test_pick_asset_prefers_windows_zip():
+def test_pick_asset_prefers_installer_then_zip():
     assets = [A("App-linux.tar.gz"), A("App.AppImage"), A("App-1.0-android.apk"),
               A("App-Setup-1.0.exe"), A("App-1.0-win-x64.zip"), A("App-1.0-win-arm64.zip"), A("checksums.txt")]
     a, kind = pick_asset(assets)
+    assert a.name == "App-Setup-1.0.exe" and kind == "installer"
+    a, kind = pick_asset([x for x in assets if "Setup" not in x.name])
     assert a.name == "App-1.0-win-x64.zip" and kind == "zip"
+
+
+def test_pick_velopack_and_electron_assets():
+    velopack = [A("ForgeLauncher-0.1.2-full.nupkg"), A("RELEASES"), A("ForgeLauncher-win-Portable.zip"),
+                A("ForgeLauncher-win-Setup.exe"), A("releases.win.json")]
+    assert pick_asset(velopack)[0].name == "ForgeLauncher-win-Setup.exe"
+    electron = [A("MusicForge-0.2.2-portable.exe"), A("MusicForge-Setup-0.2.2.exe"), A("MusicForge-Setup-0.2.2.exe.blockmap"),
+                A("latest.yml"), A("MusicForge-0.2.2-linux-x86_64.AppImage")]
+    assert pick_asset(electron, ["MusicForge-Setup-*.exe"])[0].name == "MusicForge-Setup-0.2.2.exe"
 
 
 def test_pick_asset_installer_and_patterns():

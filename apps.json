@@ -8,7 +8,13 @@
       "category": "Games",
       "tagline": "A fast DayZ launcher with instant mod updates",
       "description": "An alternative to DZSA Launcher: browse and filter DayZ servers, sync mods automatically and join in one click.",
-      "accent": "#c8a15a"
+      "accent": "#c8a15a",
+      "asset": [
+        "*-win-Setup.exe"
+      ],
+      "installer_args": [
+        "--silent"
+      ]
     },
     {
       "id": "radarforge",
@@ -17,7 +23,17 @@
       "category": "Weather",
       "tagline": "NEXRAD Level II and III radar viewer",
       "description": "Live NEXRAD radar from every site, with reflectivity, velocity and more products, loops and overlays.",
-      "accent": "#37c871"
+      "accent": "#37c871",
+      "asset": [
+        "RadarForge-Setup-*.exe"
+      ],
+      "installer_args": [
+        "/VERYSILENT",
+        "/SUPPRESSMSGBOXES",
+        "/NORESTART",
+        "/SP-",
+        "/CLOSEAPPLICATIONS"
+      ]
     },
     {
       "id": "quakeforge",
@@ -26,7 +42,17 @@
       "category": "Weather",
       "tagline": "Real-time earthquake tracking and alerts",
       "description": "Follows earthquakes worldwide as they happen, with magnitude-based notifications and audio cues.",
-      "accent": "#e8553e"
+      "accent": "#e8553e",
+      "asset": [
+        "QuakeForge-Setup-*.exe"
+      ],
+      "installer_args": [
+        "/VERYSILENT",
+        "/SUPPRESSMSGBOXES",
+        "/NORESTART",
+        "/SP-",
+        "/CLOSEAPPLICATIONS"
+      ]
     },
     {
       "id": "musicforge",
@@ -35,7 +61,14 @@
       "category": "Media",
       "tagline": "One music player for all your services",
       "description": "Linked accounts, playlists, listening stats, live lyrics, visualizers and music videos in one desktop player.",
-      "accent": "#b46cff"
+      "accent": "#b46cff",
+      "asset": [
+        "MusicForge-Setup-*.exe"
+      ],
+      "installer_args": [
+        "/S",
+        "/currentuser"
+      ]
     },
     {
       "id": "themeforge",
@@ -44,7 +77,17 @@
       "category": "Desktop",
       "tagline": "Match your whole desktop to one palette",
       "description": "Generates a color palette from your wallpaper or by hand and applies it across your terminal, visualizer and desktop.",
-      "accent": "#4aa8ff"
+      "accent": "#4aa8ff",
+      "asset": [
+        "ThemeForge-Setup.exe"
+      ],
+      "installer_args": [
+        "/VERYSILENT",
+        "/SUPPRESSMSGBOXES",
+        "/NORESTART",
+        "/SP-",
+        "/CLOSEAPPLICATIONS"
+      ]
     }
   ]
 }

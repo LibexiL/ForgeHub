@@ -207,6 +207,7 @@ class AppCard(QFrame):
 
 class DetailsPanel(QFrame):
     uninstall_requested = Signal(str)
+    locate_requested = Signal(str)
 
     def __init__(self, hub: Hub):
         super().__init__()
@@ -362,6 +363,7 @@ class DetailsPanel(QFrame):
         parts = []
         if inst:
             parts.append(f"Installed <b style='color:{theme.TEXT}'>{inst.tag}</b>")
+            self.versions.setToolTip(inst.path)
         if latest:
             parts.append(f"Latest <b style='color:{theme.TEXT}'>{latest.tag}</b> · {fmt_date(latest.published_at)}")
         self.versions.setText("&nbsp;&nbsp;·&nbsp;&nbsp;".join(parts) if parts else "")
@@ -447,12 +449,16 @@ class DetailsPanel(QFrame):
             m.addAction("Open install folder", lambda: open_folder(inst.path))
             if self.hub.status(self.app_id) == UPDATE:
                 m.addAction("Play current version", lambda: self.hub.launch(self.app_id))
-            m.addAction("Reinstall", lambda: self.hub.install(self.app_id))
+            if self.hub.latest(self.app_id):
+                m.addAction("Reinstall", lambda: self.hub.install(self.app_id))
+        else:
+            m.addAction("Already have it? Locate it…", lambda: self.locate_requested.emit(self.app_id))
         m.addAction("View on GitHub", lambda: QDesktopServices.openUrl(QUrl(f"https://github.com/{app.repo}")))
         rel = self.hub.latest(self.app_id)
         if rel and rel.html_url:
             m.addAction("Release page", lambda: QDesktopServices.openUrl(QUrl(rel.html_url)))
         if inst:
             m.addSeparator()
-            m.addAction("Uninstall…", lambda: self.uninstall_requested.emit(self.app_id))
+            label = "Remove from ForgeHub" if inst.kind == "external" else "Uninstall…"
+            m.addAction(label, lambda: self.uninstall_requested.emit(self.app_id))
         m.exec(self.more.mapToGlobal(self.more.rect().bottomLeft()))

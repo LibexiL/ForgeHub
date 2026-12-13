@@ -9,7 +9,9 @@ ForgeHub keeps every Forge app in one library. It installs each one from its Git
 
 ## Features
 - **Install, update, uninstall** any Forge app in one click, or **Update all** at once
-- **Automatic download picking**: finds the Windows build in a release (zip, portable exe, Inno Setup installer or MSI) and verifies its size and SHA-256
+- **Sees apps you already have**: reads Windows' Apps & features list, so apps installed before ForgeHub (or that updated themselves) show up with the right version. Portable copies can be added with **••• → Locate it**
+- **Uses each app's own installer** (Inno Setup, NSIS, Velopack or MSI) silently, so apps keep their usual folder, shortcuts and built-in updater. Apps that only ship a zip or portable exe are installed into ForgeHub's folder instead
+- **Verified downloads**: checks each file's size and SHA-256
 - **Safe updates**: settings a portable app stores next to itself are carried over, and a failed update puts the old version back
 - **What's new**: release notes for each app, newest first
 - **Tray icon** with background update checks and notifications
@@ -22,7 +24,7 @@ ForgeHub keeps every Forge app in one library. It installs each one from its Git
 2. Extract the `ForgeHub` folder somewhere it can stay, such as `%LOCALAPPDATA%\Programs\ForgeHub`.
 3. Run `ForgeHub.exe`. The build isn't code-signed yet, so Windows SmartScreen may ask you to confirm with **More info → Run anyway**.
 
-Apps are installed to `%LOCALAPPDATA%\ForgeHub\apps`. Settings live in `%LOCALAPPDATA%\ForgeHub\settings.json`.
+Apps with installers go wherever their installer puts them (usually `%LOCALAPPDATA%\Programs`); zip and portable builds go to `%LOCALAPPDATA%\ForgeHub\apps`. Settings live in `%LOCALAPPDATA%\ForgeHub\settings.json`.
 
 ## Adding an app
 Add an entry to [`apps.json`](apps.json) and push to `main`. Everyone's ForgeHub picks it up on its next check.
@@ -48,11 +50,12 @@ Add an entry to [`apps.json`](apps.json) and push to `main`. Everyone's ForgeHub
 | `asset` | no | Glob(s) for the release file to install, e.g. `"*-win64.zip"`. Leave it out to let ForgeHub pick |
 | `type` | no | `auto` (default), `zip`, `exe`, `installer` or `msi` |
 | `exe` | no | Which exe to launch, e.g. `"MusicForge.exe"`. Leave it out to let ForgeHub find it |
-| `installer_args` | no | Silent-install arguments; `{dir}` is the install folder. Defaults suit Inno Setup; NSIS needs `["/S", "/D={dir}"]` |
+| `installer_args` | no | Silent-install arguments. Defaults suit Inno Setup; NSIS/electron-builder uses `["/S", "/currentuser"]`, Velopack `["--silent"]`. `{dir}` forces ForgeHub's own folder |
+| `registry` | no | The app's name in Apps & features, if it isn't `name` (a trailing version is ignored) |
 | `hidden` | no | `true` keeps an app out of the library |
 
 ### What an app's release needs
-Attach a Windows build to each GitHub release. A **zip of the app folder** works best (name it with `win`, e.g. `RadarForge-v2.1.0-win64.zip`). A single portable `.exe`, an Inno Setup installer or an `.msi` work too. Linux, macOS and Android files in the same release are ignored.
+Attach a Windows build to each GitHub release. An installer that registers the app in Apps & features (Inno Setup, NSIS, Velopack or MSI) works best. A zip of the app folder (named with `win`, e.g. `RadarForge-v2.1.0-win64.zip`) or a single portable `.exe` work too. Linux, macOS and Android files in the same release are ignored.
 
 Tags should be versions like `v1.2.0` so ForgeHub can tell which is newer.
 

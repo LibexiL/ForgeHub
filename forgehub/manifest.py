@@ -37,6 +37,7 @@ class AppEntry:
     accent: str = "#ff7a29"
     icon: str = ""                                    # optional image URL
     category: str = ""
+    registry: str = ""                                # name in Apps & features, when it differs from `name`
 
     @classmethod
     def from_dict(cls, d: dict) -> "AppEntry":
@@ -64,6 +65,7 @@ class AppEntry:
             accent=str(d.get("accent") or "#ff7a29"),
             icon=str(d.get("icon", "")),
             category=str(d.get("category", "")),
+            registry=str(d.get("registry", "")),
         )
         if "installer_args" in d:
             entry.installer_args = [str(a) for a in d["installer_args"]]

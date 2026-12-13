@@ -12,7 +12,7 @@ import threading
 import time
 import zipfile
 from dataclasses import asdict, dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Callable
 
 from packaging.version import InvalidVersion, Version
@@ -60,7 +60,9 @@ def is_newer(latest_tag: str, installed_tag: str) -> bool:
 _SKIP_EXT = (".apk", ".aab", ".appimage", ".deb", ".rpm", ".dmg", ".pkg", ".tar.gz", ".tgz",
              ".tar.xz", ".sha256", ".sha512", ".sig", ".asc", ".txt", ".md", ".blockmap", ".yml", ".json", ".flatpak", ".snap")
 _SKIP_WORDS = re.compile(r"(linux|ubuntu|debian|fedora|mac|macos|darwin|osx|android|source|src|symbols|pdb|debug)", re.I)
-_KIND_RANK = {"zip": 3, "exe": 2, "installer": 1, "msi": 0}
+# Installers first: they put the app where it expects to live, add Start menu shortcuts and keep
+# working with the app's own updater. Portable builds are the fallback.
+_KIND_RANK = {"installer": 3, "msi": 2, "zip": 1, "exe": 0}
 
 
 def asset_kind(name: str) -> str | None:
@@ -122,7 +124,8 @@ class Installed:
     kind: str
     asset: str
     installed_at: float
-    package: str = ""  # kept MSI, for uninstalling
+    package: str = ""    # kept MSI, for uninstalling
+    uninstall: str = ""  # the app's own uninstall command (kind "system")
 
     def exists(self) -> bool:
         return bool(self.path) and Path(self.path).exists()
@@ -251,7 +254,7 @@ def _rename_or_in_use(src: Path, dst: Path, app_name: str) -> None:
             time.sleep(0.6)
 
 
-def _run(cmd: list[str], what: str) -> None:
+def _run(cmd: list[str] | str, what: str) -> None:
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         proc = subprocess.run(cmd, creationflags=flags, timeout=30 * 60)
@@ -274,8 +277,10 @@ def _rmtree(path: Path) -> None:
 # ---------------------------------------------------------------------------
 # Inno Setup flags (the most common installer for small Windows apps); NSIS installers need
 # "installer_args": ["/S", "/D={dir}"] in apps.json.
-INNO_ARGS = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR={dir}"]
-MSI_ARGS = ["/passive", "/norestart", "INSTALLDIR={dir}"]
+# The installer picks the folder itself (its previous one when updating). Add "/DIR={dir}" in
+# apps.json to install into ForgeHub's own folder instead.
+INNO_ARGS = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/CLOSEAPPLICATIONS"]
+MSI_ARGS = ["/passive", "/norestart"]
 
 Progress = Callable[[str, int, int], None]  # (stage, done, total)
 
@@ -325,19 +330,32 @@ def install(app: AppEntry, release: Release, gh: GitHub, state: State,
             staging.rename(target)
         pkg.unlink(missing_ok=True)
         package = ""
-    elif kind == "installer":
-        target.mkdir(parents=True, exist_ok=True)
-        args = [a.replace("{dir}", str(target)) for a in (app.installer_args or INNO_ARGS)]
-        _run([str(pkg), *args], f"{app.name} installer")
+    else:  # installer or msi: the app's own installer does the work
+        args = app.installer_args or (INNO_ARGS if kind == "installer" else MSI_ARGS)
+        if any("{dir}" in a for a in args):
+            target.mkdir(parents=True, exist_ok=True)
+        args = [a.replace("{dir}", str(target)) for a in args]
+        cmd = [str(pkg), *args] if kind == "installer" else ["msiexec", "/i", str(pkg), *args]
+        _run(cmd, f"{app.name} installer")
         pkg.unlink(missing_ok=True)
+        from .detect import scan
+        found = None
+        for _ in range(10):  # some installers finish registering a moment after they exit
+            found = scan([app]).get(app.id)
+            if found:
+                break
+            time.sleep(0.5)
+        if found:
+            # Windows' Apps & features list is now the record of this install.
+            state.put(app.id, None)
+            if previous and previous.package:
+                Path(previous.package).unlink(missing_ok=True)
+            report("Done", 1, 1)
+            return found
+        if not target.exists() or not resolve_exe(app, target):
+            raise InstallError(f"The {app.name} installer finished, but ForgeHub couldn't find {app.name} in "
+                               "Apps & features afterwards. If it's installed, set \"registry\" for it in apps.json.")
         package = ""
-    else:  # msi
-        target.mkdir(parents=True, exist_ok=True)
-        msi_args = app.installer_args or MSI_ARGS
-        _run(["msiexec", "/i", str(pkg), *[a.replace("{dir}", str(target)) for a in msi_args]], f"{app.name} installer")
-        package = str(pkg)
-        if previous and previous.package and previous.package != package:
-            Path(previous.package).unlink(missing_ok=True)
 
     exe = resolve_exe(app, target)
     inst = Installed(tag=release.tag, path=str(target), exe=str(exe) if exe else "", kind=kind,
@@ -347,9 +365,47 @@ def install(app: AppEntry, release: Release, gh: GitHub, state: State,
     return inst
 
 
-def uninstall(app: AppEntry, state: State) -> None:
-    inst = state.apps.get(app.id)
+def quiet_uninstall_command(cmd: str) -> str:
+    """Add the usual silent switch to an app's uninstall command."""
+    from .detect import split_command
+    prog, args = split_command(cmd)
+    name = PureWindowsPath(prog).name.lower()
+    low = args.lower()
+    if name.startswith("uninstall"):  # NSIS / electron-builder
+        if not re.search(r"(^|\s)/s(\s|$)", low):
+            args += " /S"
+    elif re.match(r"unins\d+\.exe$", name):  # Inno Setup
+        if "/verysilent" not in low:
+            args += " /VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+    elif name == "msiexec.exe":
+        args = re.sub(r"/i\b", "/X", args, flags=re.I)
+        if "/q" not in low and "/passive" not in low:
+            args += " /passive"
+    return f'"{prog}" {args.strip()}'.strip()
+
+
+def _uninstall_system(app: AppEntry, inst: Installed) -> None:
+    if not inst.uninstall:
+        raise InstallError(f"Windows has no uninstaller listed for {app.name}. Remove it from Settings > Apps.")
+    _run(quiet_uninstall_command(inst.uninstall) if IS_WINDOWS else inst.uninstall, f"{app.name} uninstaller")
+    from .detect import scan
+    for _ in range(60):  # NSIS uninstallers hand off to a copy of themselves and return early
+        if not scan([app]).get(app.id):
+            return
+        time.sleep(0.5)
+    raise InstallError(f"{app.name}'s uninstaller finished, but {app.name} is still listed in Apps & features.")
+
+
+def uninstall(app: AppEntry, state: State, inst: Installed | None = None) -> None:
+    inst = inst or state.apps.get(app.id)
     if not inst:
+        return
+    if inst.kind == "system":
+        _uninstall_system(app, inst)
+        state.put(app.id, None)
+        return
+    if inst.kind == "external":
+        state.put(app.id, None)  # only forget it; the files are the user's
         return
     path = Path(inst.path)
     if inst.kind == "installer" and path.exists():
@@ -363,12 +419,19 @@ def uninstall(app: AppEntry, state: State) -> None:
         _run(["msiexec", "/x", inst.package, "/passive", "/norestart"], f"{app.name} uninstaller")
         Path(inst.package).unlink(missing_ok=True)
 
-    if path.exists() and path.parent == apps_dir():
+    if path.exists() and path.parent.resolve() == apps_dir().resolve():
         trash = apps_dir() / f"{app.id}.del"
         _rmtree(trash)
         _rename_or_in_use(path, trash, app.name)
         _rmtree(trash)
     state.put(app.id, None)
+
+
+def adopt(app: AppEntry, exe: Path, tag: str, state: State) -> Installed:
+    """Record a copy the user already has (a portable build ForgeHub didn't install)."""
+    inst = Installed(tag=tag, path=str(exe.parent), exe=str(exe), kind="external", asset="", installed_at=time.time())
+    state.put(app.id, inst)
+    return inst
 
 
 def launch(app: AppEntry, inst: Installed) -> None:

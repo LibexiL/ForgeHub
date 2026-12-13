@@ -10,10 +10,10 @@ from pathlib import Path
 import requests
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from . import manifest, selfupdate
+from . import detect, manifest, selfupdate
 from .config import Settings, cache_dir
 from .github import GitHub, Release
-from .installer import AppInUse, Installed, State, install, is_newer, launch, uninstall
+from .installer import AppInUse, Installed, State, adopt, install, is_newer, launch, uninstall
 from .manifest import AppEntry
 from .workers import Worker, start
 
@@ -52,12 +52,14 @@ class Hub(QObject):
         self.last_error = ""
         self.hub_release: Release | None = None
         self.checking = False
+        self.system: dict[str, Installed] = {}  # found in Windows' Apps & features
 
         # Show what we know right away (cached/bundled list), then check online.
         try:
             self.apps, self.manifest_source = manifest.load(None)
         except Exception as e:
             self.last_error = str(e)
+        self.rescan()
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.check)
@@ -68,7 +70,19 @@ class Hub(QObject):
         return next((a for a in self.apps if a.id == app_id), None)
 
     def installed(self, app_id: str) -> Installed | None:
-        return self.state.get(app_id)
+        managed, system = self.state.get(app_id), self.system.get(app_id)
+        if managed and managed.kind in ("zip", "exe", "external"):
+            return managed
+        # Apps that came from an installer: Windows' own record is the truth (it also catches
+        # apps that updated themselves).
+        return system or managed
+
+    def rescan(self) -> None:
+        """Re-read which apps Windows lists as installed (fast: a registry read)."""
+        try:
+            self.system = detect.scan(self.apps)
+        except Exception:
+            self.system = {}
 
     def latest(self, app_id: str) -> Release | None:
         rels = self.releases.get(app_id) or []
@@ -119,6 +133,10 @@ class Hub(QObject):
                 if path:
                     out["icons"][app.id] = path
         try:
+            out["system"] = detect.scan(out["apps"])
+        except Exception:
+            out["system"] = {}
+        try:
             out["hub"] = selfupdate.latest(self.gh, prereleases)
         except Exception:
             out["hub"] = None
@@ -147,6 +165,7 @@ class Hub(QObject):
             self.releases.update(out["releases"])
             self.errors = out["errors"]
             self.icons.update(out["icons"])
+            self.system = out.get("system", {})
             self.last_checked = time.time()
         rate = next((e for e in self.errors.values() if "rate limit" in e.lower()), "")
         self.last_error = out.get("error") or rate
@@ -194,6 +213,7 @@ class Hub(QObject):
         def on_done(_):
             self.jobs.pop(app_id, None)
             self.state = State()
+            self.rescan()
             self.app_changed.emit(app_id)
             self.apps_changed.emit()
             if done_msg:
@@ -202,6 +222,7 @@ class Hub(QObject):
         def on_fail(e):
             self.jobs.pop(app_id, None)
             self.state = State()
+            self.rescan()
             self.app_changed.emit(app_id)
             self.apps_changed.emit()
             if "cancelled" not in str(e).lower():
@@ -233,10 +254,22 @@ class Hub(QObject):
         if not app:
             return
 
+        inst = self.installed(app_id)
+
         def job(progress=None, cancelled=None):
             progress("Uninstalling", 0, 0)
-            uninstall(app, State())
+            uninstall(app, State(), inst)
         self._run_job(app_id, job)
+
+    def adopt(self, app_id: str, exe: str, tag: str) -> None:
+        """Mark a copy the user already has as installed."""
+        app = self.app(app_id)
+        if not app:
+            return
+        adopt(app, Path(exe), tag, self.state)
+        self.state = State()
+        self.app_changed.emit(app_id)
+        self.apps_changed.emit()
 
     def cancel(self, app_id: str) -> None:
         job = self.jobs.get(app_id)

@@ -4,11 +4,14 @@ import time
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSystemTrayIcon,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+                               QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSystemTrayIcon,
                                QVBoxLayout, QWidget)
 
+from pathlib import Path
+
 from .. import __version__
+from ..detect import version_from_path
 from ..hub import BUSY, UPDATE, Hub
 from ..system import set_start_with_windows, is_frozen
 from . import theme
@@ -111,6 +114,7 @@ class MainWindow(QMainWindow):
 
         self.details = DetailsPanel(hub)
         self.details.uninstall_requested.connect(self.confirm_uninstall)
+        self.details.locate_requested.connect(self.locate)
         body.addWidget(self.details)
 
         self.tray = self._build_tray()
@@ -354,14 +358,41 @@ class MainWindow(QMainWindow):
             self.banner_btn.setVisible(is_frozen())
 
     # -- actions ------------------------------------------------------------
-    def confirm_uninstall(self, app_id: str) -> None:
+    def locate(self, app_id: str) -> None:
+        """Adopt a copy of an app the user already has (for portable builds Windows doesn't list)."""
         app = self.hub.app(app_id)
         if not app:
+            return
+        exe, _ = QFileDialog.getOpenFileName(self, f"Where is {app.name}?", str(Path.home()), "Programs (*.exe)")
+        if not exe:
+            return
+        tags = [r.tag for r in self.hub.releases.get(app_id, [])]
+        guess = version_from_path(Path(exe))
+        options = list(tags)
+        if guess and guess not in options:
+            options.insert(0, guess)
+        options.append("I'm not sure")
+        start = options.index(guess) if guess in options else len(options) - 1
+        tag, ok = QInputDialog.getItem(self, app.name, f"Which version of {app.name} is this?", options, start, False)
+        if not ok:
+            return
+        self.hub.adopt(app_id, exe, "unknown" if tag == "I'm not sure" else tag)
+
+    def confirm_uninstall(self, app_id: str) -> None:
+        app = self.hub.app(app_id)
+        inst = self.hub.installed(app_id)
+        if not app or not inst:
+            return
+        if inst.kind == "external":
+            self.hub.uninstall(app_id)  # just forgets it; nothing is deleted
             return
         box = QMessageBox(self)
         box.setWindowTitle("Uninstall")
         box.setText(f"Uninstall {app.name}?")
-        box.setInformativeText("Its program files are removed. Settings it keeps elsewhere on your PC stay.")
+        if inst.kind == "system":
+            box.setInformativeText(f"This runs {app.name}'s own uninstaller.")
+        else:
+            box.setInformativeText("Its program files are removed. Settings it keeps elsewhere on your PC stay.")
         yes = box.addButton("Uninstall", QMessageBox.DestructiveRole)
         box.addButton("Cancel", QMessageBox.RejectRole)
         box.exec()
