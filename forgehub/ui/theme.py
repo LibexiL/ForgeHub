@@ -140,8 +140,11 @@ def app_icon(name: str, accent: str, size: int, image_path: str | None = None, d
 
     img = QPixmap(image_path) if image_path else QPixmap()
     if not img.isNull():
-        p.setClipPath(path)
-        p.drawPixmap(rect.toRect(), img.scaled(int(size * dpr), int(size * dpr), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation))
+        # Draw the app's own icon as-is (round icons stay round), centered.
+        scaled = img.scaled(int(size * dpr), int(size * dpr), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        scaled.setDevicePixelRatio(dpr)
+        w, h = scaled.width() / dpr, scaled.height() / dpr
+        p.drawPixmap(QPointF((size - w) / 2, (size - h) / 2), scaled)
     else:
         c = QColor(accent)
         g = QLinearGradient(0, 0, size, size)

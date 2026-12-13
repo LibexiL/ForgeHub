@@ -30,8 +30,13 @@ def test_main_window_states(qapp, tmp_path):
     from forgehub.ui.settings_dialog import SettingsDialog
 
     qapp.setStyleSheet(theme.stylesheet())
+    from forgehub.manifest import AppEntry
+
     hub = Hub(Settings())
     assert hub.apps, "bundled apps.json should load"
+    hub.apps = [AppEntry(id=f"app{i}", name=f"Test App {i}", repo=f"LibexiL/App{i}", tagline="Tagline", category="Tools")
+                for i in range(5)]
+    hub.system = {}
 
     def rel(tag):
         return Release(tag, tag, "## Added\n- Thing\n\n## Fixed\n- Other", "2026-12-10T15:00:00Z", False, "",

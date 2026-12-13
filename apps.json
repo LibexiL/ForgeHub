@@ -14,7 +14,8 @@
       ],
       "installer_args": [
         "--silent"
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/LibexiL/ForgeHub/main/assets/apps/forgelauncher.png"
     },
     {
       "id": "radarforge",
@@ -33,7 +34,8 @@
         "/NORESTART",
         "/SP-",
         "/CLOSEAPPLICATIONS"
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/LibexiL/ForgeHub/main/assets/apps/radarforge.png"
     },
     {
       "id": "quakeforge",
@@ -52,9 +54,8 @@
         "/NORESTART",
         "/SP-",
         "/CLOSEAPPLICATIONS"
-      ]
-    },
-  
+      ],
+      "icon": "https://raw.githubusercontent.com/LibexiL/ForgeHub/main/assets/apps/quakeforge.png"
     },
     {
       "id": "themeforge",
@@ -73,7 +74,8 @@
         "/NORESTART",
         "/SP-",
         "/CLOSEAPPLICATIONS"
-      ]
+      ],
+      "icon": "https://raw.githubusercontent.com/LibexiL/ForgeHub/main/assets/apps/themeforge.png"
     }
   ]
 }

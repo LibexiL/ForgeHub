@@ -60,6 +60,9 @@ class Hub(QObject):
         except Exception as e:
             self.last_error = str(e)
         self.rescan()
+        for app in self.apps:  # icons downloaded on an earlier run show right away
+            if app.icon and self._icon_path(app).exists():
+                self.icons[app.id] = str(self._icon_path(app))
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.check)
@@ -142,10 +145,14 @@ class Hub(QObject):
             out["hub"] = None
         return out
 
-    def _fetch_icon(self, app: AppEntry) -> str | None:
+    @staticmethod
+    def _icon_path(app: AppEntry) -> Path:
         name = hashlib.sha1(app.icon.encode()).hexdigest()[:16] + Path(app.icon.split("?")[0]).suffix[:5]
-        path = cache_dir() / "icons" / name
-        if path.exists():
+        return cache_dir() / "icons" / name
+
+    def _fetch_icon(self, app: AppEntry) -> str | None:
+        path = self._icon_path(app)
+        if path.exists() and time.time() - path.stat().st_mtime < 3 * 24 * 3600:
             return str(path)
         try:
             r = requests.get(app.icon, timeout=10)
@@ -155,7 +162,7 @@ class Hub(QObject):
                 return str(path)
         except requests.RequestException:
             pass
-        return None
+        return str(path) if path.exists() else None
 
     def _check_done(self, out: dict) -> None:
         self.checking = False
