@@ -4,6 +4,7 @@
     {
       "id": "forgelauncher",
       "name": "ForgeLauncher",
+      "hidden": true,
       "repo": "LibexiL/ForgeLauncher",
       "category": "Games",
       "tagline": "A fast DayZ launcher with instant mod updates",
