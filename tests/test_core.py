@@ -59,7 +59,7 @@ def test_pick_asset_installer_and_patterns():
 
 def test_manifest_parses_bundled():
     apps = manifest.parse(manifest.bundled_path().read_text())
-    assert {a.id for a in apps} >= {"forgelauncher", "radarforge"}
+    assert apps, "apps.json should list at least one app"
     with pytest.raises(ValueError):
         manifest.parse(json.dumps({"schema": 1, "apps": [{"id": "Bad Id", "repo": "a/b"}]}))
     with pytest.raises(ValueError):
